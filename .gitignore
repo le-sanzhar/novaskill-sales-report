@@ -1,0 +1,8 @@
+tools/shots/
+tools/meter.mjs
+node_modules/
+variants/
+*.zip
+sheet-task1.tsv
+variants2/
+variants3/
