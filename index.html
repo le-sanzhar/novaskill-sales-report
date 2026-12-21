@@ -576,7 +576,7 @@ html[data-shape="sharp"] footer { border-top: 3px solid var(--ink); }
   <section class="sec" id="speed" aria-labelledby="h-speed">
     <div class="wrap"><div class="panel">
       <div class="sec-head">
-        <h2 id="h-speed">Клиенты пишут вечером, а отвечают им к утру</h2>
+        <h2 id="h-speed">64% обращений приходят вечером, а медиана первого ответа 8 ч 40 мин</h2>
       </div>
 
       <div class="day" role="img" aria-label="Сутки с 12:00 до 12:00. С 18:30 до 22:30 приходит 64% контактов, за остальные 20 часов 36%. Медиана первого ответа 8 часов 40 минут, цель для горячих 15 минут.">
@@ -720,21 +720,21 @@ html[data-shape="sharp"] footer { border-top: 3px solid var(--ink); }
         </div>
         <div class="step">
           <div class="s-no">Шаг 2</div>
-          <div class="s-big num">8<small>человек</small></div>
-          <div class="s-title">Расчетная потребность</div>
-          <div class="s-math">48 ч × 7 дней = 336 ч в неделю. При 6 сменах на человека: 336 ÷ 42 = 8</div>
+          <div class="s-big num">9<small>человек</small></div>
+          <div class="s-title">При 6 сменах в неделю</div>
+          <div class="s-math">7 человек × 7 дней = 49 смен в неделю. 49 ÷ 6 = 8,2, округляем до 9. По часам хватило бы 8, но это 48 смен из 49</div>
         </div>
         <div class="step">
           <div class="s-no">Шаг 3</div>
           <div class="s-big num">10<small>человек</small></div>
           <div class="s-title">Базовый штат на 5/2</div>
-          <div class="s-math">336 ÷ (7 ч × 5 смен) = 9,6, округляем до 10</div>
+          <div class="s-math">49 смен ÷ 5 = 9,8, округляем до 10</div>
         </div>
         <div class="step final">
           <div class="s-no">Шаг 4</div>
           <div class="s-big num"><span data-bind="staff">12</span><small>человек</small></div>
           <div class="s-title">С резервом</div>
-          <div class="s-math" id="reserve-math">9,6 ÷ (1 − 0,2) = 12. Резерв на отпуска, больничные и пики</div>
+          <div class="s-math" id="reserve-math">10 × 1,2 = 12. Резерв 20% к базовому штату на отпуска, больничные и пики</div>
           <div class="seg" role="group" aria-label="Резерв на отпуска, больничные и пики" data-ctl="reserve">
             <button type="button" data-v="0.1" aria-pressed="false">10%</button>
             <button type="button" data-v="0.15" aria-pressed="false">15%</button>
@@ -830,9 +830,12 @@ html[data-shape="sharp"] footer { border-top: 3px solid var(--ink); }
   const bind = (key, val) => $$(`[data-bind="${key}"]`).forEach(el => { el.textContent = val; });
   const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+  // штат считаем по сменам: 7 человек каждый день = 49 смен в неделю; на 5/2 это 49 ÷ 5 = 9,8 → 10 (база).
+  // резерв = надбавка к базовому штату на отпуска, больничные и пики
+  const IN_SHIFT = Math.ceil(+(BASE_HOURS / H_PER).toFixed(6)), BASE_STAFF = Math.ceil(IN_SHIFT * 7 / 5);
   function reserveText(r) {
-    const exact = 9.6 / (1 - r), staff = Math.ceil(+exact.toFixed(6));
-    return `9,6 ÷ (1 − ${fmt(r, 2).replace(/0$/, '')}) = ${fmt1(exact)}${Math.abs(exact - staff) > 0.05 ? ', округляем до ' + staff : ''}. Резерв на отпуска, больничные и пики`;
+    const exact = BASE_STAFF * (1 + r), staff = Math.ceil(+exact.toFixed(6));
+    return `${BASE_STAFF} × ${fmt(1 + r, 2).replace(/0$/, '')} = ${fmt1(exact)}${Math.abs(exact - staff) > 0.05 ? ', округляем до ' + staff : ''}. Резерв ${Math.round(r * 100)}% к базовому штату на отпуска, больничные и пики`;
   }
   // высота шага 4 не должна прыгать при смене процента: держим ее по самому длинному варианту
   function fitReserveMath() {
@@ -843,7 +846,7 @@ html[data-shape="sharp"] footer { border-top: 3px solid var(--ink); }
     node.textContent = cur;
     node.style.minHeight = h + 'px';
   }
-  function staffCount() { return Math.ceil(+(BASE_HOURS * 7 / (H_PER * 5) / (1 - state.reserve)).toFixed(6)); }
+  function staffCount() { return Math.ceil(+(BASE_STAFF * (1 + state.reserve)).toFixed(6)); }
 
   /* ---------- flow chart ---------- */
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -964,8 +967,8 @@ html[data-shape="sharp"] footer { border-top: 3px solid var(--ink); }
     } else {
       v = `Свободно ${fmt1(L.cap - L.need)} ч в день на всю смену ${dayName}. Хватит на всплески, но это оплаченный простой.`;
     }
-    // из штата с учетом резерва (отпуска, больничные) по графику 5/2 в смену выходит около 7 человек
-    const perShift = Math.round(staffCount() * (1 - state.reserve) * 5 / 7);
+    // резерв закрывает отпуска и больничные: в работе база штата, по графику 5/2 в смену выходит около 7 человек
+    const perShift = Math.round(staffCount() / (1 + state.reserve) * 5 / 7);
     if (state.day === 'month' && L.status !== 'deficit' && L.n > perShift) v += ` Но из штата ${staffCount()} с учетом отпусков и больничных по графику 5/2 в смену выходят около ${perShift} человек: больше можно поставить только вместе с подрядчиком.`;
     return v;
   }
@@ -1070,7 +1073,6 @@ html[data-shape="sharp"] footer { border-top: 3px solid var(--ink); }
     const staff = staffCount();
     bind('staff', staff);
     bind('reservePct', fmt(state.reserve * 100) + '%');
-    const exact = 9.6 / (1 - state.reserve);
     $('#reserve-math').textContent = reserveText(state.reserve);
     fitReserveMath();
 
